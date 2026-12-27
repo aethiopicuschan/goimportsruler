@@ -21,7 +21,12 @@ The tool automatically locates `go.mod` by walking up the directory tree.
 ### Installation
 
 ```sh
+# Install the latest release
 go install github.com/aethiopicuschan/goimportsruler@v1
+
+# Install from homebrew
+brew tap aethiopicuschan/tap
+brew install aethiopicuschan/tap/goimportsruler
 ```
 
 ### Usage
@@ -58,11 +63,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - name: Go Imports Ruler Check
         uses: aethiopicuschan/goimportsruler@v1
         with:
-          args: "."
+          args: "./..."
 ```
+
+The action runs on Linux, macOS and Windows runners. It builds `goimportsruler` with the Go on the runner,
+and downloads the Go version that `goimportsruler` itself requires if necessary.
+
+| Input               | Description                                                              |
+| ------------------- | ------------------------------------------------------------------------ |
+| `args`              | Paths to check, separated by whitespace (e.g. `./...`). Defaults to `.`. |
+| `working-directory` | Directory to run in. Defaults to the workspace.                          |
 
 ---
 

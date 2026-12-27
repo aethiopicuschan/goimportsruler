@@ -12,10 +12,12 @@
 # compiled binaries
 goimportsruler
 
-# config files
+# GoReleaser output
+dist/
+
+# config files (this repository's own .goimportsruler.json is tracked)
 goimportsruler.json
 goimportsruler.yaml
 goimportsruler.yml
-.goimportsruler.json
 .goimportsruler.yaml
 .goimportsruler.yml

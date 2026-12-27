@@ -1,17 +1,44 @@
 name: "Go Imports Ruler Action"
-description: "Run goimportsruler command easily in GitHub Actions"
+description: "Enforce import rules in Go projects. Requires Go, for example from actions/setup-go"
 
 inputs:
   args:
-    description: "Arguments to pass to goimportsruler"
+    description: "Paths to check, separated by whitespace (e.g. ./... or ./pkg/...). Defaults to ."
+    required: false
+    default: "."
+  working-directory:
+    description: "Directory to run in"
     required: false
     default: "."
 
 runs:
-  using: "docker"
-  image: "Dockerfile"
-  args:
-    - ${{ inputs.args }}
+  using: "composite"
+  steps:
+    - name: Build goimportsruler
+      shell: bash
+      # Keep the settings of the inspected project out of the build.
+      env:
+        CGO_ENABLED: "0"
+        GO111MODULE: ""
+        GOARCH: ""
+        GOEXPERIMENT: ""
+        GOFLAGS: ""
+        GOOS: ""
+        GOTOOLCHAIN: auto
+        GOWORK: "off"
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        go build -buildvcs=false -o "$RUNNER_TEMP/goimportsruler/" .
+
+    - name: Run goimportsruler
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        # Split on whitespace without expanding globs. read fails at the end of input.
+        read -r -d '' -a paths <<< "$INPUT_ARGS" || true
+        "$RUNNER_TEMP/goimportsruler/goimportsruler" "${paths[@]}"
 
 branding:
   icon: "check-circle"

@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "name": "Ban pkg to cmd",
+      "description": "Library packages must not depend on the CLI",
+      "sources": ["pkg/**"],
+      "disallow": ["cmd/**", "."]
+    },
+    {
+      "name": "Ban cgo",
+      "description": "Disallow cgo usage in the project",
+      "sources": ["**"],
+      "disallow": ["C"]
+    }
+  ]
+}
