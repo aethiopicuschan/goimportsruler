@@ -182,8 +182,8 @@ func ExampleConfig() (c *Config) {
 				Sources: []pack{
 					"pkg/**",
 				},
-				Disallow: []pack{
-					"cmd/**",
+				Disallow: []disallowEntry{
+					{Path: "cmd/**"},
 				},
 				Excludes: []pack{
 					".",

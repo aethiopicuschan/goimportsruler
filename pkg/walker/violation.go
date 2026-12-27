@@ -9,6 +9,7 @@ type Violation struct {
 	importPath  string
 	ruleName    string
 	description string
+	replace     string
 	line        int
 	column      int
 }
@@ -30,6 +31,10 @@ func (v Violation) RuleDescription() string {
 }
 func (v Violation) Line() int   { return v.line }
 func (v Violation) Column() int { return v.column }
+
+// Replace returns the package suggested as a replacement for the disallowed import.
+// It is empty when the rule does not specify one.
+func (v Violation) Replace() string { return v.replace }
 
 // ViolationsError is a collection of violations.
 // Note: This is not an "error" in the Go sense unless the caller decides to wrap/return it as one.

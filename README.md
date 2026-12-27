@@ -94,11 +94,16 @@ A minimal example configuration looks like this:
   - `name`: A descriptive name for the rule (**optional but recommended**).
   - `description`: A brief explanation of the rule (**optional**).
   - `sources`: Source **import path patterns** to which the rule applies.
-  - `disallow`: Import path or external module patterns that are not allowed for the given sources.
+  - `disallow`: Import path or external module patterns that are not allowed for the given sources. Each element is either a pattern string or an object with the following fields:
+    - `path`: The import path or external module pattern that is not allowed (**required**).
+    - `replace`: A package that should be used instead of imports matching `path` (**optional**). When set, it is shown alongside each violation.
   - `excludes`: Source import path patterns to be excluded from this rule (i.e. the rule does not apply to these sources).
+  - `allow`: Import path or external module patterns that are permitted even if they match `disallow` (**optional**). `allow` takes precedence over `disallow`.
 - `excludes`: Source import path patterns to be excluded from **all rules** (i.e. no rules apply to these sources).
 
 When a source package matches an exclude rule, **all checks for that package are skipped entirely**.
+
+Note that a rule's `excludes` is matched against **source packages** (the importing side), while `allow` is matched against **imported packages** (the imported side).
 
 ### Supported Configuration File Names
 
@@ -115,7 +120,7 @@ When a source package matches an exclude rule, **all checks for that package are
 
 ## Pattern Matching
 
-The `sources`, `disallow` and `excludes` fields support glob-like pattern matching to specify **import paths and external module paths**.
+The `sources`, `disallow`, `allow` and `excludes` fields support glob-like pattern matching to specify **import paths and external module paths**.
 
 Patterns are matched against **import paths**, not directory names, file names, or package declarations.
 
@@ -178,6 +183,59 @@ When banning an external dependency, it is recommended to use a prefix pattern w
   "disallow": ["github.com/stretchr/testify/**"]
 }
 ```
+
+## Allowlist
+
+To allow only specific imports, combine `disallow: ["**"]` with `allow`.
+Imports matching `allow` are never reported, even if they match `disallow`.
+
+```json
+{
+  "name": "Allow errors only",
+  "sources": ["foobar"],
+  "disallow": ["**"],
+  "allow": ["errors"]
+}
+```
+
+With this rule, `foobar` may import `errors`, but importing any other package (e.g. `fmt`) is reported as a violation.
+
+Unlike the rule-level `excludes` (which skips the rule for matching **source** packages), `allow` applies to **imported** packages.
+
+## Suggesting a Replacement
+
+Write a `disallow` element as an object with `path` and `replace` to tell users which package they should use instead of the disallowed one.
+Plain strings and objects can be mixed in the same `disallow` list.
+
+```json
+{
+  "name": "use localerr instead of errors",
+  "description": "Use localerr instead of the standard errors package",
+  "sources": ["**"],
+  "disallow": [{ "path": "errors", "replace": "localerr" }]
+}
+```
+
+In YAML, the same `disallow` list looks like this:
+
+```yaml
+disallow:
+  - path: errors
+    replace: localerr
+  - github.com/pkg/errors/**
+```
+
+With this rule, importing `errors` outside of `localerr` is reported together with the suggested replacement:
+
+```sh
+pkg/foo/foo.go (package pkg/foo)
+  - rule: "use localerr instead of errors" (Use localerr instead of the standard errors package)
+    • pkg/foo/foo.go:3:8  ←  errors  (should be replaced with localerr)
+```
+
+Importing `github.com/pkg/errors/**` is still reported, but without a suggested replacement.
+
+If an import matches more than one `disallow` element, the replacement is taken from the **first** matching element in the order they are written.
 
 ---
 

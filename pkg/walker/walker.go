@@ -115,15 +115,19 @@ func (w *Walker) Walk(ctx context.Context, roots ...string) (ve ViolationsError,
 						continue
 					}
 
-					// If the import matches any allowed pattern, skip to the next rule without checking disallowed patterns.
-					if len(rule.Excludes()) > 0 {
-						if anyMatch2(rule.Excludes(), srcAbs, srcRel) {
-							continue // Allowed import, skip to next rule.
-						}
+					// If the source package matches any of the rule's exclude patterns, this rule does not apply to it.
+					if anyMatch2(rule.Excludes(), srcAbs, srcRel) {
+						continue
+					}
+
+					// If the import matches any allow pattern, it is permitted even if it matches a disallow pattern.
+					if anyMatch2(rule.Allow(), impAbs, impRel) {
+						continue
 					}
 
 					// A violation occurs if the import matches any disallowed pattern (absolute or relative).
-					if anyMatch2(rule.Disallow(), impAbs, impRel) {
+					// The replacement is taken from the first matching disallow entry in config order.
+					if d, ok := firstDisallowMatch(rule.Disallow(), impAbs, impRel); ok {
 						pos := imp.Pos()
 						fileRel := w.fileToDisplayPath(path)
 
@@ -133,6 +137,7 @@ func (w *Walker) Walk(ctx context.Context, roots ...string) (ve ViolationsError,
 							importPath:  impRel, // Use relative import path if it's in the same module.
 							ruleName:    rule.Name(),
 							description: rule.Description(),
+							replace:     d.Replace(),
 							line:        pos.Line,
 							column:      pos.Column,
 						})
@@ -199,8 +204,8 @@ func (w *Walker) importToImportPaths(importPath string) (abs string, rel string)
 	}
 
 	prefix := w.rootModule + "/"
-	if strings.HasPrefix(importPath, prefix) {
-		rel = strings.TrimPrefix(importPath, prefix)
+	if after, ok := strings.CutPrefix(importPath, prefix); ok {
+		rel = after
 		if rel == "" {
 			rel = "."
 		}
@@ -210,6 +215,17 @@ func (w *Walker) importToImportPaths(importPath string) (abs string, rel string)
 
 func isExcluded(cfg config.Config, srcAbs, srcRel string) bool {
 	return anyMatch2(cfg.Excludes(), srcAbs, srcRel)
+}
+
+// firstDisallowMatch returns the first disallow entry whose path matches absTarget or relTarget.
+func firstDisallowMatch(entries []config.DisallowEntry, absTarget, relTarget string) (config.DisallowEntry, bool) {
+	for _, d := range entries {
+		pat := d.Path().String()
+		if globMatch(pat, absTarget) || globMatch(pat, relTarget) {
+			return d, true
+		}
+	}
+	return config.DisallowEntry{}, false
 }
 
 // anyMatch2 matches patterns against both absolute and relative targets.
