@@ -11,6 +11,8 @@ pre-commit:
           echo "$files"
           exit 1
         fi
+    go-fix:
+      run: go fix -diff ./...
     typos:
       run: typos
     nocjk:

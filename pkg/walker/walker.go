@@ -199,8 +199,8 @@ func (w *Walker) importToImportPaths(importPath string) (abs string, rel string)
 	}
 
 	prefix := w.rootModule + "/"
-	if strings.HasPrefix(importPath, prefix) {
-		rel = strings.TrimPrefix(importPath, prefix)
+	if after, ok := strings.CutPrefix(importPath, prefix); ok {
+		rel = after
 		if rel == "" {
 			rel = "."
 		}
