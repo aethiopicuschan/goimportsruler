@@ -94,10 +94,11 @@ A minimal example configuration looks like this:
   - `name`: A descriptive name for the rule (**optional but recommended**).
   - `description`: A brief explanation of the rule (**optional**).
   - `sources`: Source **import path patterns** to which the rule applies.
-  - `disallow`: Import path or external module patterns that are not allowed for the given sources.
+  - `disallow`: Import path or external module patterns that are not allowed for the given sources. Each element is either a pattern string or an object with the following fields:
+    - `path`: The import path or external module pattern that is not allowed (**required**).
+    - `replace`: A package that should be used instead of imports matching `path` (**optional**). When set, it is shown alongside each violation.
   - `excludes`: Source import path patterns to be excluded from this rule (i.e. the rule does not apply to these sources).
   - `allow`: Import path or external module patterns that are permitted even if they match `disallow` (**optional**). `allow` takes precedence over `disallow`.
-  - `replace`: A package that should be used instead of the disallowed imports (**optional**). When set, it is shown alongside each violation of this rule.
 - `excludes`: Source import path patterns to be excluded from **all rules** (i.e. no rules apply to these sources).
 
 When a source package matches an exclude rule, **all checks for that package are skipped entirely**.
@@ -203,17 +204,25 @@ Unlike the rule-level `excludes` (which skips the rule for matching **source** p
 
 ## Suggesting a Replacement
 
-Use `replace` to tell users which package they should use instead of the disallowed one.
+Write a `disallow` element as an object with `path` and `replace` to tell users which package they should use instead of the disallowed one.
+Plain strings and objects can be mixed in the same `disallow` list.
 
 ```json
 {
   "name": "use localerr instead of errors",
   "description": "Use localerr instead of the standard errors package",
   "sources": ["**"],
-  "disallow": ["errors"],
-  "excludes": ["localerr/**"],
-  "replace": "localerr"
+  "disallow": [{ "path": "errors", "replace": "localerr" }]
 }
+```
+
+In YAML, the same `disallow` list looks like this:
+
+```yaml
+disallow:
+  - path: errors
+    replace: localerr
+  - github.com/pkg/errors/**
 ```
 
 With this rule, importing `errors` outside of `localerr` is reported together with the suggested replacement:
@@ -223,6 +232,10 @@ pkg/foo/foo.go (package pkg/foo)
   - rule: "use localerr instead of errors" (Use localerr instead of the standard errors package)
     • pkg/foo/foo.go:3:8  ←  errors  (should be replaced with localerr)
 ```
+
+Importing `github.com/pkg/errors/**` is still reported, but without a suggested replacement.
+
+If an import matches more than one `disallow` element, the replacement is taken from the **first** matching element in the order they are written.
 
 ---
 

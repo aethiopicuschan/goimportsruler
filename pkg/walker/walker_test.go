@@ -322,9 +322,8 @@ var _ = util.U{}
 						"name": "use localerr instead of errors",
 						"description": "Use localerr instead of the standard errors package",
 						"sources": ["**"],
-						"disallow": ["errors"],
-						"excludes": ["localerr/**"],
-						"replace": "localerr"
+						"disallow": [{ "path": "errors", "replace": "localerr" }],
+						"excludes": ["localerr/**"]
 					}
 				]
 			}`,
@@ -366,8 +365,7 @@ var ErrFoo = errors.New("foo")
 						"name": "use localerr instead of errors",
 						"description": "Use localerr instead of the standard errors package",
 						"sources": ["**"],
-						"disallow": ["errors"],
-						"replace": "localerr"
+						"disallow": [{ "path": "errors", "replace": "localerr" }]
 					},
 					{
 						"name": "no fmt",
@@ -410,6 +408,157 @@ var _ = fmt.Sprint
 					description: "Use localerr instead of the standard errors package",
 					replace:     "localerr",
 					line:        4,
+				},
+			},
+		},
+		{
+			name: "mixed string and object disallow entries",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "use localerr instead of errors",
+						"description": "Use localerr instead of errors packages",
+						"sources": ["**"],
+						"disallow": [
+							{ "path": "errors", "replace": "localerr" },
+							"github.com/pkg/errors/**"
+						],
+						"excludes": ["localerr/**"]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"localerr/internal.go": `package localerr
+
+import "errors"
+
+var ErrX = errors.New("x")
+`,
+				"pkg/foo/foo.go": `package foo
+
+import (
+	"errors"
+	pkgerrors "github.com/pkg/errors/sub"
+)
+
+var ErrFoo = errors.New("foo")
+var _ = pkgerrors.New
+`,
+			},
+			startPath:     ".",
+			walkRoots:     []string{"."},
+			wantViolCount: 2,
+			want: []wantViolation{
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "errors",
+					ruleName:    "use localerr instead of errors",
+					description: "Use localerr instead of errors packages",
+					replace:     "localerr",
+					line:        4,
+				},
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "github.com/pkg/errors/sub",
+					ruleName:    "use localerr instead of errors",
+					description: "Use localerr instead of errors packages",
+					line:        5,
+				},
+			},
+		},
+		{
+			name: "replace comes from the first matching disallow entry",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "ordered",
+						"description": "first match wins",
+						"sources": ["**"],
+						"disallow": [
+							"github.com/old/**",
+							{ "path": "github.com/old/**", "replace": "never-used" },
+							{ "path": "github.com/legacy/**", "replace": "github.com/modern" },
+							{ "path": "github.com/legacy/log", "replace": "never-used" }
+						]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"pkg/foo/foo.go": `package foo
+
+import (
+	"github.com/old/x"
+	"github.com/legacy/log"
+)
+
+var _ = x.X
+var _ = log.L
+`,
+			},
+			startPath:     ".",
+			walkRoots:     []string{"."},
+			wantViolCount: 2,
+			want: []wantViolation{
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "github.com/old/x",
+					ruleName:    "ordered",
+					description: "first match wins",
+					line:        4,
+				},
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "github.com/legacy/log",
+					ruleName:    "ordered",
+					description: "first match wins",
+					replace:     "github.com/modern",
+					line:        5,
+				},
+			},
+		},
+		{
+			name: "object disallow entry with absolute module path",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "use newutil",
+						"description": "oldutil is deprecated",
+						"sources": ["cmd/**"],
+						"disallow": [{ "path": "example.com/m/pkg/oldutil", "replace": "pkg/newutil" }]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"pkg/oldutil/u.go": `package oldutil
+
+type U struct{}
+`,
+				"cmd/main.go": `package cmd
+
+import "example.com/m/pkg/oldutil"
+
+var _ = oldutil.U{}
+`,
+			},
+			startPath:     ".",
+			walkRoots:     []string{"."},
+			wantViolCount: 1,
+			want: []wantViolation{
+				{
+					file:        "cmd/main.go",
+					sourcePkg:   "cmd",
+					importPkg:   "pkg/oldutil",
+					ruleName:    "use newutil",
+					description: "oldutil is deprecated",
+					replace:     "pkg/newutil",
+					line:        3,
 				},
 			},
 		},
