@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+project_name: goimportsruler
+
+builds:
+  - main: .
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # The version comes from the build info that the go command records from
+    # the tag, so dist/ must be ignored by git, or the version ends in +dirty.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+# The release workflow creates the release and its notes before GoReleaser
+# runs, so only the artifacts are added.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+  # Lets the release job run again.
+  replace_existing_artifacts: true
+
+homebrew_casks:
+  - repository:
+      owner: aethiopicuschan
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    homepage: https://github.com/aethiopicuschan/goimportsruler
+    description: Defining and enforcing import rules in Go projects
+    binaries: [goimportsruler]
+    skip_upload: auto # Prereleases do not update the tap.
+    hooks:
+      post:
+        # The binaries are not signed, so macOS would refuse to run them.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/goimportsruler"]
+          end
