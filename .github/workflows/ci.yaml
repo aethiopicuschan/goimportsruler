@@ -141,8 +141,10 @@ jobs:
             exit 0
           fi
 
+          # Prefix "./" so directories are resolved as local packages.
+          # Without it, "cmd" expands to every package of the Go toolchain and "pkg/x" is looked up in std.
           pkgs=$(echo "$FILES" \
-            | xargs -d '\n' -n1 dirname | sort -u \
+            | xargs -d '\n' -n1 dirname | sort -u | sed 's|^|./|' \
             | xargs -d '\n' -n1 go list 2>/dev/null || true)
 
           [ -z "$pkgs" ] && exit 0
