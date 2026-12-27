@@ -6,6 +6,7 @@ type Rule struct {
 	sources     []Package
 	disallow    []Package
 	excludes    []Package
+	allow       []Package
 }
 
 func (r *Rule) Name() string {
@@ -28,6 +29,11 @@ func (r *Rule) Excludes() []Package {
 	return r.excludes
 }
 
+// Allow returns import path patterns that are permitted even if they match Disallow.
+func (r *Rule) Allow() []Package {
+	return r.allow
+}
+
 func (r *Rule) toDTO() rule {
 	sources := make([]pack, len(r.Sources()))
 	for i, p := range r.Sources() {
@@ -41,12 +47,17 @@ func (r *Rule) toDTO() rule {
 	for i, p := range r.Excludes() {
 		excludes[i] = p.toDTO()
 	}
+	allow := make([]pack, len(r.Allow()))
+	for i, p := range r.Allow() {
+		allow[i] = p.toDTO()
+	}
 	return rule{
 		Name:        r.Name(),
 		Description: r.Description(),
 		Sources:     sources,
 		Disallow:    disallow,
 		Excludes:    excludes,
+		Allow:       allow,
 	}
 }
 
@@ -55,7 +66,8 @@ type rule struct {
 	Description string `json:"description"`        // rule description
 	Sources     []pack `json:"sources"`            // source packages
 	Disallow    []pack `json:"disallow"`           // packages to disallow
-	Excludes    []pack `json:"excludes,omitempty"` // packages to exclude (optional)
+	Excludes    []pack `json:"excludes,omitempty"` // source packages to exclude from this rule (optional)
+	Allow       []pack `json:"allow,omitempty"`    // import packages to allow even if disallowed (optional)
 }
 
 func (r *rule) toRule() Rule {
@@ -71,11 +83,16 @@ func (r *rule) toRule() Rule {
 	for i, p := range r.Excludes {
 		excludes[i] = p.toPackage()
 	}
+	allow := make([]Package, len(r.Allow))
+	for i, p := range r.Allow {
+		allow[i] = p.toPackage()
+	}
 	return Rule{
 		name:        r.Name,
 		description: r.Description,
 		sources:     sources,
 		disallow:    disallow,
 		excludes:    excludes,
+		allow:       allow,
 	}
 }

@@ -96,9 +96,12 @@ A minimal example configuration looks like this:
   - `sources`: Source **import path patterns** to which the rule applies.
   - `disallow`: Import path or external module patterns that are not allowed for the given sources.
   - `excludes`: Source import path patterns to be excluded from this rule (i.e. the rule does not apply to these sources).
+  - `allow`: Import path or external module patterns that are permitted even if they match `disallow` (**optional**). `allow` takes precedence over `disallow`.
 - `excludes`: Source import path patterns to be excluded from **all rules** (i.e. no rules apply to these sources).
 
 When a source package matches an exclude rule, **all checks for that package are skipped entirely**.
+
+Note that a rule's `excludes` is matched against **source packages** (the importing side), while `allow` is matched against **imported packages** (the imported side).
 
 ### Supported Configuration File Names
 
@@ -115,7 +118,7 @@ When a source package matches an exclude rule, **all checks for that package are
 
 ## Pattern Matching
 
-The `sources`, `disallow` and `excludes` fields support glob-like pattern matching to specify **import paths and external module paths**.
+The `sources`, `disallow`, `allow` and `excludes` fields support glob-like pattern matching to specify **import paths and external module paths**.
 
 Patterns are matched against **import paths**, not directory names, file names, or package declarations.
 
@@ -178,6 +181,24 @@ When banning an external dependency, it is recommended to use a prefix pattern w
   "disallow": ["github.com/stretchr/testify/**"]
 }
 ```
+
+## Allowlist
+
+To allow only specific imports, combine `disallow: ["**"]` with `allow`.
+Imports matching `allow` are never reported, even if they match `disallow`.
+
+```json
+{
+  "name": "Allow errors only",
+  "sources": ["foobar"],
+  "disallow": ["**"],
+  "allow": ["errors"]
+}
+```
+
+With this rule, `foobar` may import `errors`, but importing any other package (e.g. `fmt`) is reported as a violation.
+
+Unlike the rule-level `excludes` (which skips the rule for matching **source** packages), `allow` applies to **imported** packages.
 
 ---
 

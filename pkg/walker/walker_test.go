@@ -185,6 +185,134 @@ var _ = a.A{}
 				},
 			},
 		},
+		{
+			name: "allow permits imports that match disallow",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "localerr should use only errors",
+						"description": "localerr may import only errors",
+						"sources": ["localerr/**"],
+						"disallow": ["**"],
+						"allow": ["errors"]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"localerr/internal.go": `package localerr
+
+import "errors"
+
+var ErrX = errors.New("x")
+`,
+			},
+			startPath:     "localerr",
+			walkRoots:     []string{"localerr"},
+			wantViolCount: 0,
+		},
+		{
+			name: "allow does not permit imports outside the allow list",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "localerr should use only errors",
+						"description": "localerr may import only errors",
+						"sources": ["localerr/**"],
+						"disallow": ["**"],
+						"allow": ["errors"]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"localerr/internal.go": `package localerr
+
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrX = errors.New(fmt.Sprint("x"))
+`,
+			},
+			startPath:     "localerr",
+			walkRoots:     []string{"localerr"},
+			wantViolCount: 1,
+			want: []wantViolation{
+				{
+					file:        "localerr/internal.go",
+					sourcePkg:   "localerr",
+					importPkg:   "fmt",
+					ruleName:    "localerr should use only errors",
+					description: "localerr may import only errors",
+					line:        5,
+				},
+			},
+		},
+		{
+			name: "allow supports module-internal relative and absolute patterns",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "cmd uses only shared pkg (relative)",
+						"description": "relative allow",
+						"sources": ["cmd/**"],
+						"disallow": ["pkg/**"],
+						"allow": ["pkg/shared/**"]
+					},
+					{
+						"name": "cmd uses only shared pkg (absolute)",
+						"description": "absolute allow",
+						"sources": ["cmd/**"],
+						"disallow": ["example.com/m/pkg/**"],
+						"allow": ["example.com/m/pkg/shared/**"]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"pkg/shared/util/u.go": `package util
+
+type U struct{}
+`,
+				"pkg/private/p.go": `package private
+
+type P struct{}
+`,
+				"cmd/root.go": `package cmd
+
+import (
+	"example.com/m/pkg/private"
+	"example.com/m/pkg/shared/util"
+)
+
+var _ = private.P{}
+var _ = util.U{}
+`,
+			},
+			startPath:     "cmd",
+			walkRoots:     []string{"cmd"},
+			wantViolCount: 2,
+			want: []wantViolation{
+				{
+					file:        "cmd/root.go",
+					sourcePkg:   "cmd",
+					importPkg:   "pkg/private",
+					ruleName:    "cmd uses only shared pkg (relative)",
+					description: "relative allow",
+					line:        4,
+				},
+				{
+					file:        "cmd/root.go",
+					sourcePkg:   "cmd",
+					importPkg:   "pkg/private",
+					ruleName:    "cmd uses only shared pkg (absolute)",
+					description: "absolute allow",
+					line:        4,
+				},
+			},
+		},
 	}
 
 	for _, tc := range tests {
