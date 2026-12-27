@@ -23,6 +23,7 @@ func TestWalker_EndToEnd(t *testing.T) {
 		importPkg   string
 		ruleName    string
 		description string
+		replace     string
 		line        int
 	}
 
@@ -313,6 +314,105 @@ var _ = util.U{}
 				},
 			},
 		},
+		{
+			name: "replace is reported with the violation",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "use localerr instead of errors",
+						"description": "Use localerr instead of the standard errors package",
+						"sources": ["**"],
+						"disallow": ["errors"],
+						"excludes": ["localerr/**"],
+						"replace": "localerr"
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"localerr/internal.go": `package localerr
+
+import "errors"
+
+var ErrX = errors.New("x")
+`,
+				"pkg/foo/foo.go": `package foo
+
+import "errors"
+
+var ErrFoo = errors.New("foo")
+`,
+			},
+			startPath:     ".",
+			walkRoots:     []string{"."},
+			wantViolCount: 1,
+			want: []wantViolation{
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "errors",
+					ruleName:    "use localerr instead of errors",
+					description: "Use localerr instead of the standard errors package",
+					replace:     "localerr",
+					line:        3,
+				},
+			},
+		},
+		{
+			name: "replace is only reported for the rule that sets it",
+			configJSON: `{
+				"rules": [
+					{
+						"name": "use localerr instead of errors",
+						"description": "Use localerr instead of the standard errors package",
+						"sources": ["**"],
+						"disallow": ["errors"],
+						"replace": "localerr"
+					},
+					{
+						"name": "no fmt",
+						"description": "Do not import fmt",
+						"sources": ["**"],
+						"disallow": ["fmt"]
+					}
+				]
+			}`,
+			files: map[string]string{
+				"go.mod": "module example.com/m\n\ngo 1.24\n",
+				"pkg/foo/foo.go": `package foo
+
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrFoo = errors.New("foo")
+var _ = fmt.Sprint
+`,
+			},
+			startPath:     ".",
+			walkRoots:     []string{"."},
+			wantViolCount: 2,
+			want: []wantViolation{
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "fmt",
+					ruleName:    "no fmt",
+					description: "Do not import fmt",
+					line:        5,
+				},
+				{
+					file:        "pkg/foo/foo.go",
+					sourcePkg:   "pkg/foo",
+					importPkg:   "errors",
+					ruleName:    "use localerr instead of errors",
+					description: "Use localerr instead of the standard errors package",
+					replace:     "localerr",
+					line:        4,
+				},
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -375,6 +475,7 @@ var _ = util.U{}
 					importPkg:   v.ImportPath(),
 					ruleName:    v.RuleName(),
 					description: v.RuleDescription(),
+					replace:     v.Replace(),
 					line:        v.Line(),
 				})
 			}

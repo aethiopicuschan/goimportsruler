@@ -7,6 +7,7 @@ type Rule struct {
 	disallow    []Package
 	excludes    []Package
 	allow       []Package
+	replace     string
 }
 
 func (r *Rule) Name() string {
@@ -34,6 +35,11 @@ func (r *Rule) Allow() []Package {
 	return r.allow
 }
 
+// Replace returns the package that should be used instead of the disallowed imports (optional).
+func (r *Rule) Replace() string {
+	return r.replace
+}
+
 func (r *Rule) toDTO() rule {
 	sources := make([]pack, len(r.Sources()))
 	for i, p := range r.Sources() {
@@ -58,6 +64,7 @@ func (r *Rule) toDTO() rule {
 		Disallow:    disallow,
 		Excludes:    excludes,
 		Allow:       allow,
+		Replace:     r.Replace(),
 	}
 }
 
@@ -68,6 +75,7 @@ type rule struct {
 	Disallow    []pack `json:"disallow"`           // packages to disallow
 	Excludes    []pack `json:"excludes,omitempty"` // source packages to exclude from this rule (optional)
 	Allow       []pack `json:"allow,omitempty"`    // import packages to allow even if disallowed (optional)
+	Replace     string `json:"replace,omitempty"`  // package to use instead of the disallowed imports (optional)
 }
 
 func (r *rule) toRule() Rule {
@@ -94,5 +102,6 @@ func (r *rule) toRule() Rule {
 		disallow:    disallow,
 		excludes:    excludes,
 		allow:       allow,
+		replace:     r.Replace,
 	}
 }

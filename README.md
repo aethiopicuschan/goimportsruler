@@ -97,6 +97,7 @@ A minimal example configuration looks like this:
   - `disallow`: Import path or external module patterns that are not allowed for the given sources.
   - `excludes`: Source import path patterns to be excluded from this rule (i.e. the rule does not apply to these sources).
   - `allow`: Import path or external module patterns that are permitted even if they match `disallow` (**optional**). `allow` takes precedence over `disallow`.
+  - `replace`: A package that should be used instead of the disallowed imports (**optional**). When set, it is shown alongside each violation of this rule.
 - `excludes`: Source import path patterns to be excluded from **all rules** (i.e. no rules apply to these sources).
 
 When a source package matches an exclude rule, **all checks for that package are skipped entirely**.
@@ -199,6 +200,29 @@ Imports matching `allow` are never reported, even if they match `disallow`.
 With this rule, `foobar` may import `errors`, but importing any other package (e.g. `fmt`) is reported as a violation.
 
 Unlike the rule-level `excludes` (which skips the rule for matching **source** packages), `allow` applies to **imported** packages.
+
+## Suggesting a Replacement
+
+Use `replace` to tell users which package they should use instead of the disallowed one.
+
+```json
+{
+  "name": "use localerr instead of errors",
+  "description": "Use localerr instead of the standard errors package",
+  "sources": ["**"],
+  "disallow": ["errors"],
+  "excludes": ["localerr/**"],
+  "replace": "localerr"
+}
+```
+
+With this rule, importing `errors` outside of `localerr` is reported together with the suggested replacement:
+
+```sh
+pkg/foo/foo.go (package pkg/foo)
+  - rule: "use localerr instead of errors" (Use localerr instead of the standard errors package)
+    • pkg/foo/foo.go:3:8  ←  errors  (should be replaced with localerr)
+```
 
 ---
 

@@ -36,9 +36,10 @@ type groupKey struct {
 }
 
 type entry struct {
-	line int
-	col  int
-	path string
+	line    int
+	col     int
+	path    string
+	replace string
 }
 
 func run(cmd *cobra.Command, args []string) (err error) {
@@ -113,9 +114,10 @@ func run(cmd *cobra.Command, args []string) (err error) {
 			desc: v.RuleDescription(),
 		}
 		groups[k] = append(groups[k], entry{
-			line: v.Line(),
-			col:  v.Column(),
-			path: v.ImportPath(),
+			line:    v.Line(),
+			col:     v.Column(),
+			path:    v.ImportPath(),
+			replace: v.Replace(),
 		})
 	}
 
@@ -184,7 +186,11 @@ func run(cmd *cobra.Command, args []string) (err error) {
 		for _, e := range ents {
 			// Prefer a compact location format: :line:col
 			loc := fmt.Sprintf(":%d:%d", e.line, e.col)
-			fmt.Printf("%s• %s%s  ←  %s\n", indentItems, k.file, loc, e.path)
+			item := fmt.Sprintf("%s• %s%s  ←  %s", indentItems, k.file, loc, e.path)
+			if e.replace != "" {
+				item += fmt.Sprintf("  (should be replaced with %s)", e.replace)
+			}
+			fmt.Println(item)
 		}
 
 		if index < len(keys)-1 {

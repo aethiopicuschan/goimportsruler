@@ -136,6 +136,7 @@ func (w *Walker) Walk(ctx context.Context, roots ...string) (ve ViolationsError,
 							importPath:  impRel, // Use relative import path if it's in the same module.
 							ruleName:    rule.Name(),
 							description: rule.Description(),
+							replace:     rule.Replace(),
 							line:        pos.Line,
 							column:      pos.Column,
 						})
