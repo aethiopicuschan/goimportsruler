@@ -13,6 +13,7 @@ import (
 	"github.com/aethiopicuschan/goimportsruler/pkg/config"
 	"github.com/aethiopicuschan/goimportsruler/pkg/ctxrw"
 	"github.com/aethiopicuschan/goimportsruler/pkg/errs"
+	"github.com/aethiopicuschan/goimportsruler/pkg/lang"
 	"github.com/aethiopicuschan/goimportsruler/pkg/values"
 	"github.com/aethiopicuschan/goimportsruler/pkg/walker"
 	"github.com/spf13/cobra"
@@ -43,6 +44,11 @@ type entry struct {
 }
 
 func run(cmd *cobra.Command, args []string) (err error) {
+	// Accept Go-style patterns such as "./..." by converting them to directories.
+	for i, a := range args {
+		args[i] = lang.NormalizePathArg(a)
+	}
+
 	start := "."
 	if len(args) > 0 {
 		start = args[0]
